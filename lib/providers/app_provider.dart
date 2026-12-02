@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../database/database.dart';
+import '../utils/input_validation.dart';
 
 class AppProvider extends ChangeNotifier {
   AppProvider(this.database);
@@ -16,6 +17,9 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> setLanguage(String language) async {
+    if (language != 'ar' && language != 'en') {
+      throw ArgumentError.value(language, 'language', 'Use ar or en');
+    }
     await database.setSetting('language', language);
     _locale = Locale(language);
     notifyListeners();
@@ -26,25 +30,46 @@ class AppProvider extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
-  Future<void> addProduct({required String name, required String barcode, required double price, required int quantity}) async {
-    await database.addProduct(name: name, barcode: barcode, price: price, quantity: quantity);
+  Future<void> addProduct({
+    required String name,
+    required String barcode,
+    required double price,
+    required int quantity,
+  }) async {
+    await database.addProduct(
+      name: InputValidation.productName(name),
+      barcode: InputValidation.barcode(barcode),
+      price: InputValidation.nonNegativeAmount(price, field: 'price'),
+      quantity: InputValidation.nonNegativeQuantity(quantity, field: 'quantity'),
+    );
     await refreshProducts();
   }
 
   void addToCart(Map<String, Object?> product) {
-    final id = product['id'] as int;
+    final id = product['id'];
+    final stock = product['quantity'];
+    if (id is! int || stock is! int) {
+      throw StateError('Invalid product record');
+    }
     final next = (cart[id] ?? 0) + 1;
-    if (next > (product['quantity'] as int)) throw StateError('Insufficient stock');
+    if (next > stock) throw StateError('Insufficient stock');
     cart[id] = next;
     notifyListeners();
   }
 
   void changeCartQuantity(int productId, int amount) {
-    final product = products.firstWhere((item) => item['id'] == productId);
+    final product = products.where((item) => item['id'] == productId).firstOrNull;
+    if (product == null) {
+      cart.remove(productId);
+      notifyListeners();
+      return;
+    }
+    final stock = product['quantity'];
+    if (stock is! int) throw StateError('Invalid product stock');
     final next = (cart[productId] ?? 0) + amount;
     if (next <= 0) {
       cart.remove(productId);
-    } else if (next <= (product['quantity'] as int)) {
+    } else if (next <= stock) {
       cart[productId] = next;
     }
     notifyListeners();
@@ -56,15 +81,21 @@ class AppProvider extends ChangeNotifier {
   }
 
   double get cartSubtotal => cart.entries.fold(0, (sum, entry) {
-    final product = products.firstWhere((item) => item['id'] == entry.key);
-    return sum + (product['price'] as num).toDouble() * entry.value;
-  });
+        final product = products.where((item) => item['id'] == entry.key).firstOrNull;
+        if (product == null) return sum;
+        final price = product['price'];
+        if (price is! num) throw StateError('Invalid product price');
+        return sum + price.toDouble() * entry.value;
+      });
 
   Future<int> checkout({double discount = 0, String paymentMethod = 'cash'}) async {
+    if (cart.isEmpty) throw StateError('Cart is empty');
+    final cleanDiscount = InputValidation.discount(discount, cartSubtotal);
+    final cleanPaymentMethod = InputValidation.paymentMethod(paymentMethod);
     final id = await database.checkout(
       quantities: Map<int, int>.of(cart),
-      discount: discount,
-      paymentMethod: paymentMethod,
+      discount: cleanDiscount,
+      paymentMethod: cleanPaymentMethod,
     );
     cart.clear();
     await refreshProducts(notify: false);
@@ -77,10 +108,15 @@ class AppProvider extends ChangeNotifier {
     required Map<int, double> costs,
     required String supplier,
   }) async {
+    if (quantities.isEmpty) throw StateError('Purchase has no items');
+    for (final entry in quantities.entries) {
+      InputValidation.positiveQuantity(entry.value, field: 'quantity');
+      InputValidation.nonNegativeAmount(costs[entry.key] ?? 0, field: 'cost');
+    }
     final id = await database.recordPurchase(
       quantities: quantities,
       costs: costs,
-      supplier: supplier,
+      supplier: supplier.trim(),
     );
     await refreshProducts();
     return id;
