@@ -16,6 +16,13 @@ void main() {
       );
     });
 
+    test('rejects oversized barcode', () {
+      expect(
+        () => InputValidation.barcode(List.filled(129, '1').join()),
+        throwsArgumentError,
+      );
+    });
+
     test('rejects non-finite or negative monetary values', () {
       expect(() => InputValidation.nonNegativeAmount(double.nan, field: 'price'), throwsArgumentError);
       expect(() => InputValidation.nonNegativeAmount(double.infinity, field: 'price'), throwsArgumentError);

@@ -31,6 +31,7 @@ extension SalesOperations on AppDatabase {
     if (limit < 1 || limit > 5000) {
       throw ArgumentError.value(limit, 'limit', 'Use a value from 1 to 5000');
     }
+    await _ensureReturnsTable();
     final clauses = <String>[];
     final args = <Object?>[];
     if (from != null) {
@@ -67,6 +68,7 @@ extension SalesOperations on AppDatabase {
     DateTime? from,
     DateTime? through,
   }) async {
+    await _ensureReturnsTable();
     final clauses = <String>[];
     final args = <Object?>[];
     if (from != null) {
@@ -90,8 +92,8 @@ extension SalesOperations on AppDatabase {
       $where
     ''', args);
     final returnsRows = await db.rawQuery('''
-      SELECT COALESCE(SUM(refund_total), 0) AS refunds,
-             COALESCE(SUM(quantity), 0) AS returned_units
+      SELECT COALESCE(SUM(r.refund_total), 0) AS refunds,
+             COALESCE(SUM(r.quantity), 0) AS returned_units
       FROM sale_returns r JOIN sales s ON s.id = r.sale_id
       $where
     ''', args);
