@@ -10,7 +10,10 @@ void main() {
 
     test('rejects empty or oversized product names', () {
       expect(() => InputValidation.productName('  '), throwsArgumentError);
-      expect(() => InputValidation.productName('x' * 201), throwsArgumentError);
+      expect(
+        () => InputValidation.productName(List.filled(201, 'x').join()),
+        throwsArgumentError,
+      );
     });
 
     test('rejects non-finite or negative monetary values', () {

@@ -8,11 +8,13 @@ class AppProvider extends ChangeNotifier {
   Locale _locale = const Locale('ar');
   Locale get locale => _locale;
   List<Map<String, Object?>> products = [];
+  List<Map<String, Object?>> archivedProducts = [];
   final Map<int, int> cart = {};
 
   Future<void> loadData() async {
     _locale = Locale(await database.getSetting('language') ?? 'ar');
     await refreshProducts(notify: false);
+    await refreshArchivedProducts(notify: false);
     notifyListeners();
   }
 
@@ -30,6 +32,12 @@ class AppProvider extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
+  Future<void> refreshArchivedProducts({bool notify = true}) async {
+    final allProducts = await database.getProducts(includeInactive: true);
+    archivedProducts = allProducts.where((product) => product['is_active'] == 0).toList();
+    if (notify) notifyListeners();
+  }
+
   Future<void> addProduct({
     required String name,
     required String barcode,
@@ -42,7 +50,43 @@ class AppProvider extends ChangeNotifier {
       price: InputValidation.nonNegativeAmount(price, field: 'price'),
       quantity: InputValidation.nonNegativeQuantity(quantity, field: 'quantity'),
     );
-    await refreshProducts();
+    await refreshProducts(notify: false);
+    await refreshArchivedProducts(notify: false);
+    notifyListeners();
+  }
+
+  Future<void> updateProduct({
+    required int id,
+    required String name,
+    required String barcode,
+    required double price,
+    required int quantity,
+  }) async {
+    await database.updateProduct(
+      id: id,
+      name: InputValidation.productName(name),
+      barcode: InputValidation.barcode(barcode),
+      price: InputValidation.nonNegativeAmount(price, field: 'price'),
+      quantity: InputValidation.nonNegativeQuantity(quantity, field: 'quantity'),
+    );
+    await refreshProducts(notify: false);
+    await refreshArchivedProducts(notify: false);
+    notifyListeners();
+  }
+
+  Future<void> archiveProduct(int id) async {
+    await database.archiveProduct(id);
+    await refreshProducts(notify: false);
+    await refreshArchivedProducts(notify: false);
+    cart.remove(id);
+    notifyListeners();
+  }
+
+  Future<void> restoreProduct(int id) async {
+    await database.restoreProduct(id);
+    await refreshProducts(notify: false);
+    await refreshArchivedProducts(notify: false);
+    notifyListeners();
   }
 
   void addToCart(Map<String, Object?> product) {
