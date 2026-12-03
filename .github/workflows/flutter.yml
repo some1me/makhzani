@@ -1,9 +1,18 @@
-name: Flutter checks
+name: Flutter CI and test builds
+
 on:
   push:
-    branches: [main, 'feature/**']
+    branches:
+      - main
+      - 'feature/**'
   pull_request:
-    branches: [main]
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
@@ -19,3 +28,45 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+
+  android-apk:
+    needs: analyze-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate Android project files
+        run: flutter create --platforms=android --project-name makhzani --org com.makhzani .
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: makhzani-android-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios-unsigned-app:
+    needs: analyze-and-test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Generate iOS project files
+        run: flutter create --platforms=ios --project-name makhzani --org com.makhzani .
+      - run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: makhzani-ios-unsigned-app
+          path: build/ios/iphoneos/Runner.app
+          if-no-files-found: error
+          retention-days: 14
