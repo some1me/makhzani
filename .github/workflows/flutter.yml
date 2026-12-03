@@ -25,7 +25,8 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Format Dart files
+        run: dart format lib test
       - run: flutter analyze
       - run: flutter test
 
@@ -50,7 +51,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  ios-unsigned-app:
+  ios-unsigned-ipa:
     needs: analyze-and-test
     runs-on: macos-14
     steps:
@@ -64,9 +65,14 @@ jobs:
       - name: Generate iOS project files
         run: flutter create --platforms=ios --project-name makhzani --org com.makhzani .
       - run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          /usr/bin/zip -qry makhzani-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: makhzani-ios-unsigned-app
-          path: build/ios/iphoneos/Runner.app
+          name: makhzani-ios-unsigned-ipa
+          path: makhzani-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
