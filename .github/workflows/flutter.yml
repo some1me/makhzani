@@ -10,6 +10,12 @@ on:
       - main
   workflow_dispatch:
 
+# Keep each push's validation/build run available instead of cancelling an
+# in-progress run when another commit arrives on the same branch.
+concurrency:
+  group: flutter-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -25,8 +31,8 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - name: Format Dart files
-        run: dart format lib test
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
 
