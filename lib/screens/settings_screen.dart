@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -36,16 +35,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 DropdownMenuItem(value: 'ar', child: Text(app.text('arabic'))),
                 DropdownMenuItem(value: 'en', child: Text(app.text('english'))),
               ],
-              onChanged: _busy ? null : (value) {
-                if (value != null) app.setLanguage(value);
-              },
+              onChanged: _busy
+                  ? null
+                  : (value) {
+                      if (value != null) app.setLanguage(value);
+                    },
             ),
           ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
             title: Text(_label(app, 'تصدير نسخة احتياطية', 'Export database backup')),
-            subtitle: Text(_label(app, 'إنشاء ملف SQLite ومشاركته لحفظه خارج الجهاز', 'Create and share a SQLite copy for safekeeping')),
+            subtitle: Text(_label(
+              app,
+              'إنشاء ملف SQLite ومشاركته لحفظه خارج الجهاز',
+              'Create and share a SQLite copy for safekeeping',
+            )),
             enabled: !_busy,
             onTap: _exportBackup,
           ),
@@ -60,7 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.all(16),
             child: Text(_label(
               app,
-              'البيانات محفوظة محلياً باستخدام SQLite. احفظ النسخ الاحتياطية في مكان آمن. الاستعادة من نسخة احتياطية غير متاحة بعد؛ لا تحذف التطبيق أو بياناته قبل اختبار النسخة.',
+              'البيانات محفوظة محلياً باستخدام SQLite. احفظ النسخ الاحتياطية في مكان آمن. الاستعادة من نسخة احتياطية غير متاحة حالياً؛ لا تحذف بيانات التطبيق قبل التأكد من نسختك الاحتياطية.',
               'Data is stored locally in SQLite. Keep exported backups in a safe location. Restore from backup is not available yet; do not delete app data before verifying your backup.',
             )),
           ),
@@ -79,7 +84,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         files: [XFile(file.path)],
         text: _label(app, 'نسخة احتياطية من قاعدة بيانات مخزني', 'Makhzani database backup'),
       ));
-      if (mounted) _message(_label(app, 'تم إنشاء ملف النسخة الاحتياطية', 'Backup file created'));
+      if (mounted) {
+        _message(_label(app, 'تم إنشاء ملف النسخة الاحتياطية', 'Backup file created'));
+      }
     } catch (error) {
       if (mounted) _message('${app.text('error')}: $error');
     } finally {
